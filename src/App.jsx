@@ -151,7 +151,7 @@ export default function App() {
     }
   }
 
-  const loadSample = async (kind) => {
+  const loadSample = async (kind, { quiet = false } = {}) => {
     setError(null)
     setStage('processing')
     setProcessing({ label: 'Loading demo portrait', value: 0.08 })
@@ -172,7 +172,15 @@ export default function App() {
         kind,
       )
     } catch (err) {
-      fail(err)
+      // A checkout without the bundled sample photos should still start cleanly
+      // and fall straight through to the upload flow.
+      if (quiet) {
+        console.warn('[MIRRA] demo portrait unavailable', err)
+        setProcessing(null)
+        setStage('empty')
+      } else {
+        fail(err)
+      }
     }
   }
 
@@ -182,7 +190,7 @@ export default function App() {
     const id = setTimeout(() => {
       if (booted.current) return
       booted.current = true
-      loadSample('full')
+      loadSample('full', { quiet: true })
     }, 350)
     return () => clearTimeout(id)
   }, [])

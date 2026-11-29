@@ -6,8 +6,6 @@ flip on **Showcase** for the hand-off.
 
 Everything runs on the client: no backend, no paid API, no photo uploads.
 
-![MIRRA virtual fitting studio](docs/screenshot.jpg)
-
 ## Quick start
 
 ```bash
@@ -156,7 +154,7 @@ public/samples/              two AI-generated demo portraits
 - [React](https://react.dev) — MIT, [Vite](https://vite.dev) — MIT
 - **No external 3D assets are used.** All garments and the body are generated in code, so there
   are no GLB licences to honour and no download failures on stage.
-- Demo portraits were generated specifically for this demo and ship in `public/samples/`.
+- Demo portraits were generated specifically for this demo and live in `public/samples/`.
 - Typefaces are the system UI and system serif stacks; nothing is fetched.
 
 ## Known limitations
@@ -188,3 +186,5 @@ public/samples/              two AI-generated demo portraits
 - **Face looks offset** — nudge the *Face framing* zoom/vertical sliders; they re-project live.
 - **Proportions look off** — set *Photo type* explicitly and adjust *Height*. The app estimates
   from the silhouette, and unusual background/foreground contrast can fool it.
+- **Empty stage on first load** — the bundled demo portrait is missing from `public/samples/`.
+  Drop one in, or just upload a photo; both demo buttons then work with that file present.
