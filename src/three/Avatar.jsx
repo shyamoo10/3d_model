@@ -172,9 +172,62 @@ export default function Avatar({ rig, appearance }) {
 
       {legPositions.map(({ sign, position, rotation }) => (
         <group key={`leg-${sign}`} position={position} rotation={rotation}>
-          <mesh geometry={legGeometry} {...skinImage} />
+          <mesh geometry={legGeometry} {...skinProps} />
+          <mesh geometry={shortLegGeometry} material={baseMaterial} />
         </group>
       ))}
+
+      {legPositions.map(({ sign, shoeX, shoeRotation }) => (
+        <group key={`shoe-${sign}`} position={[shoeX, 0, 0]} rotation={[0, shoeRotation, 0]}>
+          <RoundedBox
+            args={[0.095, 0.058, 0.235]}
+            radius={0.022}
+            smoothness={4}
+            material={shoeMaterial}
+            position={[0, 0.038, 0.048]}
+          />
+          <RoundedBox
+            args={[0.102, 0.026, 0.245]}
+            radius={0.01}
+            smoothness={3}
+            material={soleMaterial}
+            position={[0, 0.013, 0.048]}
+          />
+          <mesh material={soleMaterial} position={[0, 0.05, 0.155]}>
+            <boxGeometry args={[0.088, 0.03, 0.02]} />
+          </mesh>
+        </group>
+      ))}
+
+      <group position={[0, rig.headY, 0]} scale={[1, 1.16, 1.04]}>
+        <mesh geometry={headGeometry} {...skinProps} />
+        <mesh geometry={hairCrown} material={hairMaterial} />
+        <mesh geometry={hairBack} material={hairMaterial} />
+        {[1, -1].map((sign) => (
+          <mesh
+            key={`ear-${sign}`}
+            geometry={handGeometry}
+            material={skinMaterial}
+            position={[sign * rig.headR * 0.98, -rig.headR * 0.04, -rig.headR * 0.06]}
+            scale={[rig.headR * 0.16, rig.headR * 0.36, rig.headR * 0.24]}
+          />
+        ))}
+        {faceMaterial && (
+          <mesh material={faceMaterial} renderOrder={2}>
+            <sphereGeometry
+              args={[rig.headR * 1.007, 56, 44, Math.PI / 2 - 0.78, 1.56, 0.6, 1.74]}
+            />
+          </mesh>
+        )}
+      </group>
     </group>
   )
+}
+
+export function defaultAppearance() {
+  return {
+    skinColor: '#d5a184',
+    hairColor: '#3d271b',
+    faceTexture: null,
+  }
 }
