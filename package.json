@@ -1,0 +1,12 @@
+{
+  "name": "mirra-virtual-fitting-studio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "On-device 3D virtual try-on demo — parametric avatar, parametric garments, no photo uploads.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173"
+  }
+}
