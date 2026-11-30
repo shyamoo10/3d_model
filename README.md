@@ -1,190 +1,193 @@
-# MIRRA — Virtual Fitting Studio
+# MIRRA — Virtual Fitting Room
 
-A browser-only 3D virtual try-on demo. Upload a portrait, get a parametric 3D avatar that
-carries your face and colours, then swap six garments on it in real time. Rotate, zoom, and
-flip on **Showcase** for the hand-off.
+A photo-based virtual try-on experience. Upload one photo, then fit any piece from the
+collection onto it — the result is a new photorealistic image of you wearing that garment, not a
+3D mannequin and not a pre-rendered lookbook.
 
-Everything runs on the client: no backend, no paid API, no photo uploads.
+- **Front end:** React 19 + TypeScript + Vite (no UI kit, no 3D engine).
+- **Back end:** a small Express + TypeScript API that owns the AI provider key.
+- **Try-on engine:** pluggable — FASHN Try-On v1.6 (recommended) or Google Gemini image editing.
+
+---
 
 ## Quick start
 
 ```bash
 npm install
-npm run dev
+cp .env.example .env          # then add ONE provider key (see below)
+npm run dev                   # API on :8787, client on :3000
 ```
 
-Open <http://localhost:3000>. The demo photo is loaded automatically, so the app is never empty
-on stage.
+Open <http://localhost:3000>.
 
-Production build:
+Production:
 
 ```bash
-npm run build     # outputs dist/
-npm run preview   # serves dist/ on http://localhost:4173
+npm run build                 # typecheck + client build into dist/
+npm start                     # Express serves the API and dist/ on :8787
 ```
 
-Requires a WebGL-capable browser (Chrome, Edge, Safari 16+, Firefox). Desktop recommended.
+Other scripts:
 
-## The 60-second demo
+| Script              | What it does                                          |
+| ------------------- | ----------------------------------------------------- |
+| `npm run dev`       | API (tsx watch) + Vite dev server together            |
+| `npm run typecheck` | `tsc --noEmit` over client and server                 |
+| `npm run build`     | typecheck, then `vite build`                          |
+| `npm start`         | serve API + built client from one process             |
+| `npm run package`   | build the clean shareable ZIP (`scripts/package.sh`)  |
 
-See [demo/DEMO_SCRIPT.md](demo/DEMO_SCRIPT.md) for the spoken script, three known limitations
-and the roadmap to share with stakeholders.
+Requires Node 20.19+.
 
-## What the user flow does
+---
 
-1. **Portrait** — drop a photo, pick one of two bundled demo portraits, or let the app load the
-   demo model on boot. Supported types: JPG, PNG, WebP up to 25 MB.
-2. **Avatar** — the photo is decoded into a canvas, the subject's silhouette and head are
-   located, skin tone and hair colour are sampled, and a face crop is projected onto the head.
-3. **Garments** — six pieces (tee, cable knit, hoodie, bomber, slip dress, jeans) in three
-   colourways each. Clicking swaps instantly; colourways recolour the existing mesh.
-4. **Showcase** — orbit controls with damping, zoom, front/¾/side cameras, and an auto-rotate
-   showcase mode.
+## Try-on provider setup
 
-## Stack
+The key never reaches the browser: the client posts to `/api/tryon`, and only the server talks to
+the provider.
 
-| Layer | Choice |
-| --- | --- |
-| Build | Vite 8 |
-| UI | React 19 + hand-written CSS (no UI kit) |
-| 3D | three.js 0.187, @react-three/fiber 9, @react-three/drei 10 |
-| Assets | none at runtime — no GLB, HDR, font or texture downloads |
+### FASHN (recommended)
 
-All lighting is local: drei's `Environment` is built from `Lightformer` planes rather than a
-remote HDR, and the fabric/knit textures are generated on a canvas.
+1. Create an account at <https://fashn.ai> and open the **Developer API** dashboard.
+2. Copy the API key into `.env`:
 
-## How it works
+   ```env
+   FASHN_API_KEY=your_key_here
+   FASHN_MODEL=tryon-v1.6      # or tryon-max for higher fidelity
+   FASHN_MODE=balanced         # performance | balanced | quality
+   ```
 
-### Photo pipeline (`src/lib/photo.js`)
+`tryon-v1.6` is the stable, low-latency model and covers tops, bottoms and one-pieces — which is
+exactly the catalogue here. `tryon-max` is the newer preview model with higher resolution; the
+adapter already handles its different input field (`product_image`).
 
-All of it is canvas work:
+### Gemini (alternative)
 
-- **Silhouette** — the background is modelled per row from the left/right margins of the image,
-  then each row keeps only its widest contiguous foreground run. This survives studio gradients,
-  vignettes and stray shadows, and gives a subject bbox plus head width/centre.
-- **Measurements** — shoulder width comes from head width when the silhouette is ambiguous
-  (head width × 2.55 is a stable anthropometric ratio), otherwise from the silhouette at
-  shoulder height. Hips and build are derived from it. Height is *assumed* (172 cm) and exposed
-  as a slider because a single photo has no scale reference.
-- **Colour** — skin tone is the median of skin-like pixels inside the face crop; hair colour is
-  sampled from the top band and snapped to a five-swatch palette.
-- **Face** — a square crop (positioned from head detection, adjustable with the Zoom/Vertical
-  sliders) is feathered with an elliptical alpha mask and mapped onto a spherical cap on the
-  avatar's head.
+```env
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-2.5-flash-image
+```
 
-### Avatar (`src/lib/rig.js`, `src/three/Avatar.jsx`)
+Gemini is a general image model rather than a dedicated try-on model, so the fit is instructed in
+the prompt. Quality is good but less consistent than FASHN for garment fidelity.
 
-A rig is derived from nine measurements (height, shoulder/hip/chest widths, head scale, limb
-radii, joint positions). The body is lofted from superellipse cross-sections with rounded
-limbs, a neck column, hair cap and simple footwear. The face cap sits 0.7% larger than the head
-sphere to avoid z-fighting.
+### Without a key
 
-### Garments (`src/lib/garmentGeometry.js`, `src/three/Garments.jsx`)
+The app still runs, and says so. The collection, upload, comparison and layout all work; the
+stage shows a **“Try-on service not connected”** notice naming the missing variable, and no
+fitting request is fired. Nothing is faked or silently mocked.
 
-Every garment is generated from the *same* torso/leg profile as the body, offset outward by a
-fabric allowance. That is why nothing needs manual fitting: sleeves are authored in the arm's
-local space, jeans legs in the leg's local space, and collars/trims are ring bands around
-measured radii. Changing the height or shoulder width regenerates body and garments together.
+| Variable            | Default                  | Purpose                                                  |
+| ------------------- | ------------------------ | -------------------------------------------------------- |
+| `TRYON_PROVIDER`    | auto                     | `fashn` or `gemini`; auto-detected from whichever key set |
+| `FASHN_API_KEY`     | —                        | FASHN key (server only)                                  |
+| `FASHN_MODEL`       | `tryon-v1.6`             | `tryon-v1.6` or `tryon-max`                              |
+| `FASHN_MODE`        | `balanced`               | speed/quality trade-off                                  |
+| `GEMINI_API_KEY`    | —                        | Gemini key (server only)                                 |
+| `GEMINI_MODEL`      | `gemini-2.5-flash-image` | Gemini image model                                       |
+| `PORT`              | `8787`                   | API port                                                 |
+| `TRYON_TIMEOUT_MS`  | `120000`                 | provider timeout                                         |
+| `MAX_PHOTO_MB`      | `12`                     | largest accepted photo after downscaling                 |
 
-Nine-ish anchors per garment: shoulder joints, collar, waist, hips, hem, both wrists and both
-ankles. No skinning weights, no cloth simulation.
+---
 
-## What is real vs. simulated
+## How a fitting works
 
-**Real**
+1. **Pick or upload a photo.** Files are validated (JPEG/PNG/WebP, ≤20 MB), decoded in the
+   browser, capped at 1400 px on the long edge and flattened to JPEG. That prepared image is what
+   gets sent — nothing else.
+2. **Choose a garment.** The card grid is the catalogue; the id is all that goes to the server.
+3. **Server-side fitting.** The API resolves the id against its own catalogue (a request can never
+   point the model at an arbitrary file or URL), reads the product image, and calls the provider.
+4. **Result.** The provider's image is held in server memory for 30 minutes and served from
+   `/api/results/:id`, so the browser can compare, cache and download it without megabytes of
+   base64 in JSON.
+5. **Switch pieces.** Renders are cached per garment for the current photo: clicking a piece you
+   already fitted is instant and costs nothing. **Remove piece** returns to the original photo;
+   changing the photo clears the cache.
 
-- Local image decode, silhouette detection, head detection, skin/hair colour estimation.
-- Face crop projection with adjustable framing.
-- Procedural body geometry and garment geometry, rebuilt from the measured rig.
-- Instant garment swapping and colourway recolouring.
-- Orbit/zoom camera, auto-rotate showcase mode, contact shadows, PBR studio lighting.
-- Privacy: the photo is never sent anywhere; no network request contains it.
-
-**Simulated / approximated**
-
-- **3D reconstruction.** There is no image-to-3D model. The "avatar" is a manufactured mannequin
-  with your face projected on it and your measured proportions; it is not a scan of your body.
-- **Height** is assumed, not measured. Shoulder/hip widths are heuristics (±3–4 cm), hips are
-  derived from shoulders, and clothing hides most of the torso silhouette anyway.
-- **Fit** is a parametric offset, not a simulation: no drape, folds, thickness, tension or
-  collision resolution. Garments are shells, sleeves are open tubes with trim bands.
-- **Face projection** is a texture on a spherical cap. Extreme angles, glasses, hats or a
-  profile shot will look wrong. Hair is a pair of simple caps in an estimated colour, not a
-  reconstructed hairstyle.
-- **Garments are stylised**, not retail products: no real SKUs, sizes, fabric scans or brand
-  assets.
-- Avatar processing includes short deliberate pauses (~0.8 s total) so the stages are legible
-  during a presentation. The analysis itself takes tens of milliseconds.
-
-## Photos stay local
-
-- Files are read with `createImageBitmap`/`Image` from a blob URL; no `fetch`/`POST` ever carries
-  the photo.
-- The only network request for imagery is the bundled demo portrait from the app's own origin.
-- Nothing is written to `localStorage`, IndexedDB or cookies. A reload clears everything.
-- To prove it: load the demo, turn off the network, then upload a photo — the pipeline still
-  runs.
+---
 
 ## Project structure
 
 ```
 src/
-  App.jsx                    app state, photo pipeline orchestration, demo boot
-  styles.css                 design system + responsive layout
-  lib/
-    photo.js                 canvas photo analysis, face texture, demo loading
-    rig.js                   measurements -> skeleton, torso/leg profiles
-    geometry.js              superellipse loft + limb sections
-    garmentGeometry.js       garment shells, sleeves, cuffs, collars
-    catalog.js               six garments, colourways, hair palette
-    textures.js              procedural fabric/knit bump maps, colour helpers
-  three/
-    StudioScene.jsx          canvas, lighting, pedestal, camera presets, orbit
-    Avatar.jsx               body, head, face cap, hair, shoes
-    Garments.jsx             six parametric garment components
-  components/                sidebar, catalog, stage overlays, icons, error boundary
-public/samples/              two AI-generated demo portraits
+  App.tsx                       shell: top bar, stage, rail, footer
+  features/tryon/
+    api/client.ts               typed fetch wrapper for /api
+    catalog.ts                  the six pieces + sample portraits
+    types.ts                    domain types
+    hooks/useTryOnStudio.ts     state machine: photo, selection, renders, errors
+    components/
+      TryOnStage.tsx            empty / photo / fitting / result states
+      CompareSlider.tsx         draggable before-after comparison
+      PhotoPanel.tsx            upload, drag & drop, samples, change/remove
+      GarmentRail.tsx           collection grid and clearing
+  lib/image.ts                  validation, downscaling, download
+  styles/app.css                design tokens + responsive layout
+server/
+  index.ts                      Express app, validation, static serving
+  config.ts                     env parsing + provider auto-detection
+  tryon/
+    types.ts                    provider contract
+    fashn.ts                    FASHN /v1/run + polling adapter
+    gemini.ts                   Gemini generateContent adapter
+    catalog.ts                  server-side garment catalogue + file read
+    results.ts                  bounded in-memory render store
+    index.ts                    provider factory
+public/
+  garments/                     six product shots (ghost mannequin)
+  samples/                      two demo portraits
 ```
 
-## Assets and credits
+Adding a piece = add the image to `public/garments/`, add an entry to `src/features/tryon/catalog.ts`
+and the matching id/category to `server/tryon/catalog.ts`. Adding a provider = implement
+`TryOnProvider` (`server/tryon/types.ts`) and wire it into the factory.
 
-- [three.js](https://threejs.org) — MIT
-- [@react-three/fiber](https://github.com/pmndrs/react-three-fiber) — MIT
-- [@react-three/drei](https://github.com/pmndrs/drei) — MIT
-- [React](https://react.dev) — MIT, [Vite](https://vite.dev) — MIT
-- **No external 3D assets are used.** All garments and the body are generated in code, so there
-  are no GLB licences to honour and no download failures on stage.
-- Demo portraits were generated specifically for this demo and live in `public/samples/`.
-- Typefaces are the system UI and system serif stacks; nothing is fetched.
+---
 
-## Known limitations
+## API
 
-1. **Fit is parametric, not physical.** Garments are generated around the rig; there is no cloth
-   simulation, so nothing drapes, wrinkles or reacts to movement, and sleeves/hem areas can
-   interpenetrate at extreme proportions.
-2. **The avatar is an approximation.** A face projection plus heuristic proportions is not a 3D
-   reconstruction; profile photos, heavy occlusion, busy backgrounds and unusual poses degrade
-   the estimate, and height is assumed.
-3. **Catalogue is a demo set.** Six stylised garments with three colourways, no real sizing,
-   fabric textures or brand data.
+| Method | Route               | Body                              | Returns                                              |
+| ------ | ------------------- | --------------------------------- | ---------------------------------------------------- |
+| `GET`  | `/api/health`       | —                                 | `{ ok, provider: { name, model, configured }, maxPhotoMb }` |
+| `GET`  | `/api/catalog`      | —                                 | `{ items: [{ id, name, category }] }`                |
+| `POST` | `/api/tryon`        | `{ person: dataUrl, garmentId }`  | `{ resultUrl, provider, model, garmentId, durationMs }` |
+| `GET`  | `/api/results/:id`  | —                                 | the rendered image (`image/png` or `image/jpeg`)      |
 
-## Roadmap
+Errors use one shape: `{ error: { code, message } }` with codes `BAD_REQUEST`, `INVALID_IMAGE`,
+`NOT_CONFIGURED`, `PROVIDER_ERROR`, `TIMEOUT`, `NOT_FOUND`.
 
-- **Real fit** — in-browser pose/landmark estimation (e.g. MediaPipe Pose, free and on-device)
-  for joint positions, then a learned body-shape model for a true 3D body; per-brand size charts.
-- **Cloth** — XPBD cloth on capsules for drape and wrinkles, or baked garment animation; fabric
-  normal/roughness scans; garment thickness and layered outfits.
-- **Catalogue** — skinned GLB garments authored by designers, real SKUs, size recommendation
-  from measurements, saved looks and shareable look cards.
-- **Optional image-to-3D** — behind the same `Appearance` interface: feed a multiview or
-  diffusion-based reconstruction to replace the mannequin while keeping the garment system.
+---
+
+## What is real, and what is not
+
+**Real**
+
+- Upload validation, client-side downscaling, the full selection/compare/clear workflow.
+- Provider calls, polling, error surfacing, per-garment render caching.
+- Real garment photography (`public/garments`) and real demo portraits (`public/samples`).
+
+**Limits you should know before demoing**
+
+- Fit quality is the model's, not the app's. FASHN handles the catalogue categories well; a
+  garment shot from an unusual angle, or heavy occlusion in the photo, still degrades.
+- The result is a generated image, not a measurement-accurate size simulation. There is no size
+  recommendation and no cloth physics.
+- Renders live in memory only: a server restart drops them (the UI simply asks again).
+- One photo at a time, no saved history, no accounts — by design for this scope.
+
+**Assets:** product shots and demo portraits were generated for this project; no third-party
+product photography or brand assets are bundled. Dependencies are MIT (React, Vite, Express).
+
+---
 
 ## Troubleshooting
 
-- **Black stage** — hardware acceleration/WebGL is off, or the GPU is blocklisted. The app shows
-  a fallback panel instead of crashing.
-- **Face looks offset** — nudge the *Face framing* zoom/vertical sliders; they re-project live.
-- **Proportions look off** — set *Photo type* explicitly and adjust *Height*. The app estimates
-  from the silhouette, and unusual background/foreground contrast can fool it.
-- **Empty stage on first load** — the bundled demo portrait is missing from `public/samples/`.
-  Drop one in, or just upload a photo; both demo buttons then work with that file present.
+| Symptom | Fix |
+| --- | --- |
+| “Try-on service not connected” | Add `FASHN_API_KEY` (or `GEMINI_API_KEY`) to `.env`, restart `npm run dev`. |
+| `PROVIDER_ERROR` with 401/403 | The key is wrong or has no credits on the provider account. |
+| `TIMEOUT` | Provider is slow or queued; retry, or switch `FASHN_MODE=performance`. |
+| Photos rejected | JPEG/PNG/WebP only, ≤20 MB before processing. |
+| Port 3000 busy | Vite runs with `strictPort`; free the port or change it in `vite.config.ts`. |

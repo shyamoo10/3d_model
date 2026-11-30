@@ -5,8 +5,10 @@ dist-ssr
 *.local
 .DS_Store
 .env
-.env.*
-!.env.example
+.env.local
+.env.*.local
 npm-debug.log*
-
-.preview
+coverage
+*.zip
+verification
+public/b

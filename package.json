@@ -1,23 +1,34 @@
 {
-  "name": "mirra-virtual-fitting-studio",
+  "name": "mirra-virtual-fitting-room",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "On-device 3D virtual try-on demo — parametric avatar, parametric garments, no photo uploads.",
+  "description": "MIRRA Virtual Fitting Room — photo-based virtual try-on. React + TypeScript front end, opinionated server-side AI integration.",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 3000",
-    "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0 --port 4173"
+    "dev": "node scripts/dev.mjs",
+    "dev:client": "vite",
+    "dev:server": "tsx watch server/index.ts",
+    "build": "tsc --noEmit && vite build",
+    "start": "tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "package": "bash scripts/package.sh"
   },
   "dependencies": {
-    "@react-three/drei": "^10.7.9",
-    "@react-three/fiber": "^9.8.2",
+    "express": "^5.1.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
     "vite": "^8.4.0"
   }
 }
