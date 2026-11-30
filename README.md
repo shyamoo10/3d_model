@@ -5,8 +5,9 @@ collection onto it — the result is a new photorealistic image of you wearing t
 3D mannequin and not a pre-rendered lookbook.
 
 - **Front end:** React 19 + TypeScript + Vite (no UI kit, no 3D engine).
-- **Back end:** a small Express + TypeScript API that owns the AI provider key.
-- **Try-on engine:** pluggable — FASHN Try-On v1.6 (recommended) or Google Gemini image editing.
+- **Back end:** a small Express + TypeScript API that owns the AI provider credentials.
+- **Try-on engine:** pluggable — the free keyless Kolors engine by default, or FASHN Try-On v1.6 /
+  Google Gemini image editing if you add a paid key.
 
 ---
 
@@ -14,7 +15,7 @@ collection onto it — the result is a new photorealistic image of you wearing t
 
 ```bash
 npm install
-cp .env.example .env          # then add ONE provider key (see below)
+cp .env.example .env          # optional: the free engine needs no key
 npm run dev                   # API on :8787, client on :3000
 ```
 
@@ -44,9 +45,23 @@ Requires Node 20.19+.
 ## Try-on provider setup
 
 The key never reaches the browser: the client posts to `/api/tryon`, and only the server talks to
-the provider.
+the provider. With no configuration at all the app uses the free engine below, so it works out of
+the box.
 
-### FASHN (recommended)
+### Kolors — free, default, no account
+
+```env
+TRYON_PROVIDER=kolors
+```
+
+Your server uploads the two photos to the public
+[Kwai-Kolors Virtual Try-On Space](https://huggingface.co/spaces/Kwai-Kolors/Kolors-Virtual-Try-On)
+on Hugging Face, which runs the model on its own GPU and returns the rendered image. No key, no
+account, no card. It is a shared community endpoint: requests queue behind other people and it
+can answer “busy”, so a render takes 30–120 s and occasionally needs a retry. Override the endpoint
+with `KOLORS_SPACE_URL` if you run your own copy of the Space.
+
+### FASHN (paid, fastest and most faithful)
 
 1. Create an account at <https://fashn.ai> and open the **Developer API** dashboard.
 2. Copy the API key into `.env`:
@@ -61,7 +76,7 @@ the provider.
 exactly the catalogue here. `tryon-max` is the newer preview model with higher resolution; the
 adapter already handles its different input field (`product_image`).
 
-### Gemini (alternative)
+### Gemini (paid alternative)
 
 ```env
 GEMINI_API_KEY=your_key_here
@@ -69,25 +84,26 @@ GEMINI_MODEL=gemini-2.5-flash-image
 ```
 
 Gemini is a general image model rather than a dedicated try-on model, so the fit is instructed in
-the prompt. Quality is good but less consistent than FASHN for garment fidelity.
+the prompt. Google does not offer image generation on its free tier — this path needs billing
+enabled on the key.
 
-### Without a key
+### If the engine is unreachable
 
-The app still runs, and says so. The collection, upload, comparison and layout all work; the
-stage shows a **“Try-on service not connected”** notice naming the missing variable, and no
-fitting request is fired. Nothing is faked or silently mocked.
+The app still runs, and says so: the collection, upload, comparison and layout all work while the
+stage shows a notice with the reason and a retry. Nothing is faked or silently mocked.
 
-| Variable            | Default                  | Purpose                                                  |
-| ------------------- | ------------------------ | -------------------------------------------------------- |
-| `TRYON_PROVIDER`    | auto                     | `fashn` or `gemini`; auto-detected from whichever key set |
-| `FASHN_API_KEY`     | —                        | FASHN key (server only)                                  |
-| `FASHN_MODEL`       | `tryon-v1.6`             | `tryon-v1.6` or `tryon-max`                              |
-| `FASHN_MODE`        | `balanced`               | speed/quality trade-off                                  |
-| `GEMINI_API_KEY`    | —                        | Gemini key (server only)                                 |
-| `GEMINI_MODEL`      | `gemini-2.5-flash-image` | Gemini image model                                       |
-| `PORT`              | `8787`                   | API port                                                 |
-| `TRYON_TIMEOUT_MS`  | `120000`                 | provider timeout                                         |
-| `MAX_PHOTO_MB`      | `12`                     | largest accepted photo after downscaling                 |
+| Variable            | Default                  | Purpose                                                   |
+| ------------------- | ------------------------ | --------------------------------------------------------- |
+| `TRYON_PROVIDER`    | auto                     | `kolors`, `fashn` or `gemini`; keys win, else the free one |
+| `KOLORS_SPACE_URL`  | Kwai-Kolors Space        | free engine endpoint                                      |
+| `FASHN_API_KEY`     | —                        | FASHN key (server only)                                   |
+| `FASHN_MODEL`       | `tryon-v1.6`             | `tryon-v1.6` or `tryon-max`                               |
+| `FASHN_MODE`        | `balanced`               | speed/quality trade-off                                   |
+| `GEMINI_API_KEY`    | —                        | Gemini key (server only)                                  |
+| `GEMINI_MODEL`      | `gemini-2.5-flash-image` | Gemini image model                                        |
+| `PORT`              | `8787`                   | API port                                                  |
+| `TRYON_TIMEOUT_MS`  | `240000` free / `120000` | provider timeout                                          |
+| `MAX_PHOTO_MB`      | `12`                     | largest accepted photo after downscaling                  |
 
 ---
 
@@ -130,6 +146,8 @@ server/
   config.ts                     env parsing + provider auto-detection
   tryon/
     types.ts                    provider contract
+    gradio.ts                   upload / queued call / SSE result client
+    kolors.ts                   free keyless Kolors adapter (default)
     fashn.ts                    FASHN /v1/run + polling adapter
     gemini.ts                   Gemini generateContent adapter
     catalog.ts                  server-side garment catalogue + file read
@@ -153,7 +171,7 @@ and the matching id/category to `server/tryon/catalog.ts`. Adding a provider = i
 | `GET`  | `/api/health`       | —                                 | `{ ok, provider: { name, model, configured }, maxPhotoMb }` |
 | `GET`  | `/api/catalog`      | —                                 | `{ items: [{ id, name, category }] }`                |
 | `POST` | `/api/tryon`        | `{ person: dataUrl, garmentId }`  | `{ resultUrl, provider, model, garmentId, durationMs }` |
-| `GET`  | `/api/results/:id`  | —                                 | the rendered image (`image/png` or `image/jpeg`)      |
+| `GET`  | `/api/results/:id`  | —                                 | the rendered image (`image/png`, `image/jpeg`, `image/webp`) |
 
 Errors use one shape: `{ error: { code, message } }` with codes `BAD_REQUEST`, `INVALID_IMAGE`,
 `NOT_CONFIGURED`, `PROVIDER_ERROR`, `TIMEOUT`, `NOT_FOUND`.
@@ -170,8 +188,10 @@ Errors use one shape: `{ error: { code, message } }` with codes `BAD_REQUEST`, `
 
 **Limits you should know before demoing**
 
-- Fit quality is the model's, not the app's. FASHN handles the catalogue categories well; a
-  garment shot from an unusual angle, or heavy occlusion in the photo, still degrades.
+- Fit quality is the model's, not the app's. The free engine handles tops, bottoms and one-pieces,
+  but a garment shot from an unusual angle, or heavy occlusion in the photo, still degrades.
+- The free engine is a shared public Space: no cost, but it queues. Expect 30–120 s per render and
+  the occasional retry when it reports that it is busy.
 - The result is a generated image, not a measurement-accurate size simulation. There is no size
   recommendation and no cloth physics.
 - Renders live in memory only: a server restart drops them (the UI simply asks again).
@@ -186,8 +206,9 @@ product photography or brand assets are bundled. Dependencies are MIT (React, Vi
 
 | Symptom | Fix |
 | --- | --- |
-| “Try-on service not connected” | Add `FASHN_API_KEY` (or `GEMINI_API_KEY`) to `.env`, restart `npm run dev`. |
+| “Try-on service not connected” | Set `TRYON_PROVIDER=kolors` for the free engine, or add `FASHN_API_KEY` / `GEMINI_API_KEY`, then restart `npm run dev`. |
 | `PROVIDER_ERROR` with 401/403 | The key is wrong or has no credits on the provider account. |
-| `TIMEOUT` | Provider is slow or queued; retry, or switch `FASHN_MODE=performance`. |
+| “is busy with other people's requests” | The free Space queue is full; retry in a minute or set a paid key. |
+| `TIMEOUT` | Provider is slow or queued; retry, raise `TRYON_TIMEOUT_MS`, or switch `FASHN_MODE=performance`. |
 | Photos rejected | JPEG/PNG/WebP only, ≤20 MB before processing. |
 | Port 3000 busy | Vite runs with `strictPort`; free the port or change it in `vite.config.ts`. |

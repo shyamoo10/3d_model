@@ -62,7 +62,7 @@ app.post('/api/tryon', async (request, response) => {
     if (!provider) {
       throw new AppError(
         'NOT_CONFIGURED',
-        'Try-on is not configured on this server. Add FASHN_API_KEY (or GEMINI_API_KEY) to .env and restart.',
+        'Try-on is not configured on this server. Set TRYON_PROVIDER=kolors for the free engine, or add FASHN_API_KEY / GEMINI_API_KEY, then restart.',
       )
     }
     if (typeof body?.garmentId !== 'string') {

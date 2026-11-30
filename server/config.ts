@@ -1,9 +1,9 @@
-export type ProviderName = 'fashn' | 'gemini'
+export type ProviderName = 'kolors' | 'fashn' | 'gemini'
 export type FashnMode = 'performance' | 'balanced' | 'quality'
 
 export interface AppConfig {
   port: number
-  /** Selected provider, or null when no key is present. */
+  /** Selected provider, or null when the requested one is unusable. */
   provider: ProviderName | null
   requestTimeoutMs: number
   /** Largest decoded person photo we accept, in bytes. */
@@ -16,6 +16,10 @@ export interface AppConfig {
   gemini: {
     apiKey?: string
     model: string
+  }
+  kolors: {
+    /** Public Space that renders the try-on; needs no key. */
+    spaceUrl: string
   }
 }
 
@@ -32,9 +36,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const geminiKey = env.GEMINI_API_KEY?.trim() || undefined
   const requested = env.TRYON_PROVIDER?.trim().toLowerCase()
 
-  // Explicit choice wins, otherwise prefer the provider that actually has a key.
-  let provider: ProviderName | null = null
-  if (requested === 'fashn' || requested === 'gemini') {
+  // Explicit choice wins, then a paid key if one exists, otherwise the free
+  // keyless Space so the app works out of the box.
+  let provider: ProviderName = 'kolors'
+  if (requested === 'fashn' || requested === 'gemini' || requested === 'kolors') {
     provider = requested
   } else if (fashnKey) {
     provider = 'fashn'
@@ -45,7 +50,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     port: positiveInt(env.PORT, 8787),
     provider,
-    requestTimeoutMs: positiveInt(env.TRYON_TIMEOUT_MS, 120_000),
+    // The free Space queues behind other people, so it needs a longer budget.
+    requestTimeoutMs: positiveInt(
+      env.TRYON_TIMEOUT_MS,
+      provider === 'kolors' ? 240_000 : 120_000,
+    ),
     maxPersonBytes: positiveInt(env.MAX_PHOTO_MB, 12) * 1024 * 1024,
     fashn: {
       apiKey: fashnKey,
@@ -55,6 +64,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     gemini: {
       apiKey: geminiKey,
       model: env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash-image',
+    },
+    kolors: {
+      spaceUrl:
+        env.KOLORS_SPACE_URL?.trim() ||
+        'https://kwai-kolors-kolors-virtual-try-on.hf.space',
     },
   }
 }

@@ -32,8 +32,9 @@ function SetupNotice({ provider, providerChecked }: { provider: ProviderStatus |
         {provider
           ? `The server is set to “${provider.name}” but has no API key.`
           : 'The server has no try-on provider configured.'}{' '}
-        Add <code>FASHN_API_KEY</code> (or <code>GEMINI_API_KEY</code>) to <code>.env</code>, restart the
-        server, and reload. You can still browse the collection and upload a photo in the meantime.
+        Set <code>TRYON_PROVIDER=kolors</code> for the free engine (no key needed), or add{' '}
+        <code>FASHN_API_KEY</code> / <code>GEMINI_API_KEY</code>, then restart the server. You can still
+        browse the collection and upload a photo in the meantime.
       </p>
     </div>
   )
@@ -108,11 +109,11 @@ export function TryOnStage({
                 <span className="fitting__spinner" aria-hidden="true" />
                 <p className="fitting__title">Fitting {garment?.name.toLowerCase()}</p>
                 <p className="fitting__copy">
-                  {elapsed < 4
+                  {elapsed < 6
                     ? 'Reading your pose and the garment…'
-                    : elapsed < 12
+                    : elapsed < 20
                       ? 'Draping the fabric and matching the light…'
-                      : 'Still rendering — this can take up to a minute.'}
+                      : 'Still rendering — the free shared engine can take a couple of minutes.'}
                 </p>
                 <p className="fitting__timer">{elapsed}s</p>
               </div>
