@@ -3,16 +3,29 @@ import type { PersonPhoto } from '../features/tryon/types'
 /** Longest edge sent to the try-on model. Bigger adds latency, not quality. */
 const MAX_EDGE = 1400
 const JPEG_QUALITY = 0.92
-const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_BYTES = 20 * 1024 * 1024
+
+/** Formats Chrome/Safari can decode in a canvas. Anything else is converted. */
+const HEIC = /^image\/(heic|heif)$/i
 
 export class PhotoError extends Error {}
 
+/**
+ * Only the size is checked up front. The format is judged by actually decoding
+ * the file, so a browser that does support a format (Safari opens HEIC) is not
+ * rejected for its MIME type alone.
+ */
 export function assertPhotoFile(file: File): void {
-  if (!ACCEPTED.includes(file.type)) {
-    throw new PhotoError('Use a JPEG, PNG or WebP image.')
-  }
-  if (file.size > 20 * 1024 * 1024) {
+  if (file.size > MAX_BYTES) {
     throw new PhotoError('That file is larger than 20 MB. Please choose a smaller photo.')
+  }
+  if (HEIC.test(file.type)) {
+    throw new PhotoError(
+      'iPhone HEIC photos cannot be read here. Open the photo on your phone, share it as JPEG, or set Settings → Camera → Formats → Most Compatible.',
+    )
+  }
+  if (file.type && !file.type.startsWith('image/')) {
+    throw new PhotoError('That file is not an image. Choose a JPEG, PNG, WebP or HEIC photo.')
   }
 }
 
@@ -29,7 +42,12 @@ async function decode(file: File | Blob): Promise<ImageBitmap | HTMLImageElement
     return await new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image()
       image.onload = () => resolve(image)
-      image.onerror = () => reject(new PhotoError('That image could not be read. Try another photo.'))
+      image.onerror = () =>
+        reject(
+          new PhotoError(
+            'That image could not be read. Use a JPEG, PNG or WebP photo — HEIC files from iPhones need converting first.',
+          ),
+        )
       image.src = url
     })
   } finally {

@@ -11,6 +11,7 @@ export interface TryOnStudio {
   render: TryOnRender | undefined
   status: FitStatus
   error: string | null
+  photoError: string | null
   provider: ProviderStatus | null
   providerChecked: boolean
   photoBusy: boolean
@@ -32,6 +33,7 @@ export function useTryOnStudio(): TryOnStudio {
   const [renders, setRenders] = useState<Record<string, TryOnRender>>(EMPTY_RENDERS)
   const [status, setStatus] = useState<FitStatus>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [photoError, setPhotoError] = useState<string | null>(null)
   const [provider, setProvider] = useState<ProviderStatus | null>(null)
   const [providerChecked, setProviderChecked] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
@@ -117,7 +119,7 @@ export function useTryOnStudio(): TryOnStudio {
   const applyPhoto = useCallback(
     async (load: () => Promise<PersonPhoto>) => {
       setPhotoBusy(true)
-      setError(null)
+      setPhotoError(null)
       try {
         const photo = await load()
         requestRef.current?.abort()
@@ -129,7 +131,8 @@ export function useTryOnStudio(): TryOnStudio {
         if (selectedId) void fit(photo, selectedId)
       } catch (failure) {
         setStatus('idle')
-        setError(
+        // Shown next to the photo controls, where the choice was made.
+        setPhotoError(
           failure instanceof PhotoError || failure instanceof ApiError
             ? failure.message
             : 'That photo could not be prepared. Try another image.',
@@ -158,6 +161,7 @@ export function useTryOnStudio(): TryOnStudio {
     setRenders(EMPTY_RENDERS)
     setStatus('idle')
     setError(null)
+    setPhotoError(null)
   }, [])
 
   const selectGarment = useCallback(
@@ -199,6 +203,7 @@ export function useTryOnStudio(): TryOnStudio {
     render,
     status,
     error,
+    photoError,
     provider,
     providerChecked,
     photoBusy,

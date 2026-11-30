@@ -48,6 +48,7 @@ export default function App() {
           <PhotoPanel
             person={studio.person}
             busy={studio.photoBusy}
+            error={studio.photoError}
             onFile={(file) => void studio.addPhoto(file)}
             onSample={(url, label) => void studio.useSample(url, label)}
             onRemove={studio.removePhoto}

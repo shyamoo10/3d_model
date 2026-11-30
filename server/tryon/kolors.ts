@@ -18,6 +18,9 @@ const TRYON_DEPENDENCY = 2
 
 const MAX_SEED = 2_147_483_647
 
+/** Attempts per render; the second only runs when the first was refused. */
+const ATTEMPTS = 2
+
 export function createKolorsProvider(options: {
   spaceUrl: string
   timeoutMs: number
@@ -45,12 +48,22 @@ export function createKolorsProvider(options: {
           session.upload(garment, 'garment'),
         ])
 
-        const outputs = await session.run(TRYON_DEPENDENCY, [
-          personFile,
-          garmentFile,
-          Math.floor(Math.random() * MAX_SEED),
-          false,
-        ])
+        // A shared Space occasionally refuses a perfectly valid pair (busy
+        // worker, dropped task). One fresh attempt usually renders.
+        let outputs: Awaited<ReturnType<typeof session.run>> = []
+        for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+          try {
+            outputs = await session.run(TRYON_DEPENDENCY, [
+              personFile,
+              garmentFile,
+              Math.floor(Math.random() * MAX_SEED),
+              false,
+            ])
+            break
+          } catch (error) {
+            if (attempt === ATTEMPTS || controller.signal.aborted) throw error
+          }
+        }
 
         const result = outputs.find((file) => file.path || file.url)
         if (!result) {

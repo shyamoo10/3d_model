@@ -6,12 +6,21 @@ interface PhotoPanelProps {
   person: PersonPhoto | null
   busy: boolean
   disabled?: boolean
+  error?: string | null
   onFile: (file: File) => void
   onSample: (url: string, label: string) => void
   onRemove: () => void
 }
 
-export function PhotoPanel({ person, busy, disabled = false, onFile, onSample, onRemove }: PhotoPanelProps) {
+export function PhotoPanel({
+  person,
+  busy,
+  disabled = false,
+  error = null,
+  onFile,
+  onSample,
+  onRemove,
+}: PhotoPanelProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [dragging, setDragging] = useState(false)
 
@@ -32,7 +41,7 @@ export function PhotoPanel({ person, busy, disabled = false, onFile, onSample, o
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/*"
         className="visually-hidden"
         onChange={(event) => {
           const file = event.target.files?.[0]
@@ -64,6 +73,19 @@ export function PhotoPanel({ person, busy, disabled = false, onFile, onSample, o
       ) : (
         <div
           className={`dropzone${dragging ? ' is-dragging' : ''}`}
+          role="button"
+          tabIndex={busy || disabled ? -1 : 0}
+          aria-label="Choose a photo"
+          onClick={() => {
+            if (!busy && !disabled) openPicker()
+          }}
+          onKeyDown={(event) => {
+            if (disabled || busy) return
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              openPicker()
+            }
+          }}
           onDragOver={(event) => {
             event.preventDefault()
             if (!disabled) setDragging(true)
@@ -83,10 +105,24 @@ export function PhotoPanel({ person, busy, disabled = false, onFile, onSample, o
           </svg>
           <p className="dropzone__title">{busy ? 'Preparing photo…' : 'Drop a photo here'}</p>
           <p className="dropzone__copy">JPEG, PNG or WebP · up to 20 MB</p>
-          <button type="button" className="button button--primary" onClick={openPicker} disabled={busy || disabled}>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={(event) => {
+              event.stopPropagation()
+              openPicker()
+            }}
+            disabled={busy || disabled}
+          >
             Choose photo
           </button>
         </div>
+      )}
+
+      {error && (
+        <p className="panel__error" role="alert">
+          {error}
+        </p>
       )}
 
       <div className="samples">
